@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NO HESI: AKRAPOVIČ EDITION</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #07090d;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f8fafc;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .glass-panel {
+      background: rgba(11, 15, 23, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .glass-pill {
+      background: rgba(13, 18, 28, 0.76);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+      box-shadow: 0 10px 28px rgba(37, 99, 235, 0.42);
+      transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .btn-ghost.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #e0f2fe;
+    }
+
+    .touch-btn {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .touch-btn.pressed {
+      transform: scale(0.94);
+      background: rgba(56, 189, 248, 0.34);
+      border-color: rgba(125, 211, 252, 0.85);
+    }
+
+    .touch-btn.pop-pressed {
+      transform: scale(0.94);
+      background: rgba(249, 115, 22, 0.42);
+      border-color: rgba(251, 146, 60, 0.9);
+    }
+
+    .touch-btn.drift-pressed {
+      transform: scale(0.94);
+      background: rgba(168, 85, 247, 0.42);
+      border-color: rgba(192, 132, 252, 0.9);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ГЛАВНОЕ МЕНЮ / ГАРАЖ -->
+  <div id="garage-screen" class="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 pointer-events-none">
+    <!-- Верхняя панель -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pointer-events-auto">
+      <div class="glass-pill rounded-2xl px-4 py-2.5 flex items-center gap-3">
+        <div class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_12px_#38bdf8]"></div>
+        <div>
+          <div class="text-sm sm:text-base font-black tracking-wider uppercase text-white">
+            NO HESI <span class="text-sky-400">AKRAPOVIČ</span>
+          </div>
+          <div class="text-[11px] text-slate-300/80 font-medium">
+            Рекорд: <span id="garage-best-score" class="text-white font-bold">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="garage-sound-toggle" class="glass-pill rounded-xl px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 transition flex items-center gap-2">
+          <span id="garage-sound-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="garage-sound-label">Звук: ВКЛ</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Нижняя панель выбора авто, цвета и режима -->
+    <div class="pointer-events-auto w-full max-w-5xl mx-auto flex flex-col gap-3">
+      <div class="glass-panel rounded-3xl p-4 sm:p-5 flex flex-col gap-4">
+        <!-- Верхняя строка: выбор авто и характеристики -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex flex-wrap gap-2" id="car-selector"></div>
+
+          <div id="car-specs" class="flex flex-wrap items-center gap-4 text-xs text-slate-300">
+            <div><span class="text-slate-400">Мотор:</span> <span id="spec-engine" class="font-bold text-white"></span></div>
+            <div><span class="text-slate-400">Выхлоп:</span> <span id="spec-exhaust" class="font-bold text-sky-300"></span></div>
+            <div><span class="text-slate-400">Макс:</span> <span id="spec-top" class="font-bold text-white"></span></div>
+          </div>
+        </div>
+
+        <!-- Средняя строка: цвет кузова, режим заезда и старт -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1 border-t border-white/10">
+          <div class="flex flex-wrap items-center gap-4">
+            <div class="flex items-center gap-2" id="color-selector"></div>
+
+            <div class="h-5 w-px bg-white/10 hidden sm:block"></div>
+
+            <div class="flex flex-wrap items-center gap-1.5" id="map-selector"></div>
+
+            <div class="h-5 w-px bg-white/10 hidden sm:block"></div>
+
+            <div class="flex items-center gap-1.5" id="time-selector">
+              <button data-time="day" class="time-btn btn-ghost active rounded-xl px-3 py-1.5 text-xs font-bold">
+                ☀ День
+              </button>
+              <button data-time="night" class="time-btn btn-ghost rounded-xl px-3 py-1.5 text-xs font-bold">
+                🌙 Ночь
+              </button>
+            </div>
+
+            <div class="h-5 w-px bg-white/10 hidden sm:block"></div>
+
+            <div class="flex items-center gap-1.5" id="mode-selector">
+              <button data-mode="endless" class="mode-btn btn-ghost active rounded-xl px-3 py-1.5 text-xs font-bold">
+                Бесконечный
+              </button>
+              <button data-mode="timed" class="mode-btn btn-ghost rounded-xl px-3 py-1.5 text-xs font-bold">
+                Таймер 180с
+              </button>
+            </div>
+          </div>
+
+          <button id="start-race-btn" class="btn-primary rounded-2xl px-7 py-3 text-sm font-black tracking-wide uppercase text-white flex items-center justify-center gap-2">
+            <span>В заезд</span>
+            <span>→</span>
+          </button>
+        </div>
+
+        <!-- Подсказка управления -->
+        <div class="text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/5">
+          <div>
+            <span class="text-slate-200 font-semibold">WASD / Стрелки</span> — газ/тормоз/руль •
+            <span class="text-slate-200 font-semibold">B / F</span> — отстрелы •
+            <span class="text-slate-200 font-semibold">Space / Shift</span> — дрифт •
+            <span class="text-slate-200 font-semibold">C</span> — камера •
+            <span class="text-slate-200 font-semibold">L</span> — фары •
+            <span class="text-slate-200 font-semibold">P</span> — пауза
+          </div>
+          <div class="text-sky-300/80 font-medium">Downpipes + Titanium Akrapovič: газ = поток, сброс/малый газ = отстрелы</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD ВО ВРЕМЯ ЗАЕЗДА -->
+  <div id="hud-screen" class="fixed inset-0 z-20 hidden flex-col justify-between p-3 sm:p-5 pointer-events-none">
+    <!-- Верхний HUD -->
+    <div class="flex items-start justify-between gap-2 pointer-events-auto">
+      <div class="glass-pill rounded-2xl px-4 py-2.5 flex items-center gap-4">
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Очки</div>
+          <div id="score-text" class="text-xl sm:text-2xl font-black tabular-nums text-white">0</div>
+        </div>
+        <div class="h-8 w-px bg-white/10"></div>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Комбо</div>
+          <div id="combo-text" class="text-base sm:text-lg font-black text-sky-400">x1.0</div>
+        </div>
+        <div class="h-8 w-px bg-white/10"></div>
+        <div class="min-w-[108px]">
+          <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
+            <span class="text-slate-400">Жизнь</span>
+            <span id="health-text" class="text-emerald-400 tabular-nums">100%</span>
+          </div>
+          <div class="w-28 h-2 rounded-full bg-white/10 overflow-hidden mt-1">
+            <div id="health-bar" class="h-full w-full bg-emerald-400 transition-all duration-200"></div>
+          </div>
+        </div>
+        <div id="timer-box" class="hidden items-center gap-4">
+          <div class="h-8 w-px bg-white/10"></div>
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Время</div>
+            <div id="timer-text" class="text-base sm:text-lg font-black tabular-nums text-amber-300">180</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="hud-camera-btn" class="glass-pill rounded-xl px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 transition">
+          Камера: <span id="hud-camera-label" class="text-sky-300">Дальняя</span>
+        </button>
+        <button id="hud-lights-btn" class="glass-pill rounded-xl px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 transition">
+          Фары
+        </button>
+        <button id="hud-sound-btn" class="glass-pill rounded-xl px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 transition">
+          Звук
+        </button>
+        <button id="hud-pause-btn" class="glass-pill rounded-xl px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 transition">
+          Пауза
+        </button>
+      </div>
+    </div>
+
+    <!-- Баннер события -->
+    <div class="flex justify-center">
+      <div id="event-banner" class="glass-pill rounded-full px-4 py-1.5 text-xs font-extrabold tracking-wide text-sky-200 opacity-0 transition-opacity duration-200">
+        БЛИЗКИЙ ОБГОН +250
+      </div>
+    </div>
+
+    <!-- Нижний HUD: кнопки действия и спидометр -->
+    <div class="flex flex-col gap-3 pointer-events-auto">
+      <div class="flex items-end justify-between gap-2">
+        <!-- Левые кнопки руля -->
+        <div class="flex items-center gap-2">
+          <button id="btn-left" class="touch-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-xl font-black text-white">
+            ←
+          </button>
+          <button id="btn-right" class="touch-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-xl font-black text-white">
+            →
+          </button>
+        </div>
+
+        <!-- Центральные кнопки Отстрелы и Дрифт -->
+        <div class="flex items-center gap-2">
+          <button id="btn-pop" class="touch-btn rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 text-xs sm:text-sm font-black tracking-wide uppercase text-orange-300">
+            🔥 Отстрелы
+          </button>
+          <button id="btn-drift" class="touch-btn rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 text-xs sm:text-sm font-black tracking-wide uppercase text-purple-300">
+            Дрифт
+          </button>
+        </div>
+
+        <!-- Правые кнопки Газ/Тормоз и Спидометр -->
+        <div class="flex items-end gap-2 sm:gap-3">
+          <div class="flex items-center gap-2">
+            <button id="btn-brake" class="touch-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex flex-col items-center justify-center text-[11px] font-black text-rose-300">
+              <span>ТОРМ</span>
+            </button>
+            <button id="btn-gas" class="touch-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex flex-col items-center justify-center text-[11px] font-black text-emerald-300">
+              <span>ГАЗ</span>
+            </button>
+          </div>
+
+          <div class="glass-pill rounded-2xl px-4 py-2.5 flex items-center gap-3 min-w-[165px] justify-end">
+            <div class="flex flex-col items-end">
+              <span id="gear-badge" class="text-xs font-black px-2 py-0.5 rounded-lg bg-sky-400/15 text-sky-300 border border-sky-400/25">G1</span>
+              <span id="exhaust-status" class="text-[10px] font-bold tracking-wide text-slate-300/80 mt-1">ВЫХЛОП: IDLE</span>
+            </div>
+            <div class="text-right">
+              <span id="speed-value" class="text-2xl sm:text-3xl font-black tabular-nums tracking-tight">0</span>
+              <span class="text-[10px] font-bold text-slate-300/80 ml-0.5">KM/H</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- МЕНЮ ПАУЗЫ -->
+  <div id="pause-screen" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-black/55 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl p-6 w-full max-w-sm flex flex-col gap-4 text-center">
+      <div class="text-xl font-black uppercase tracking-wide">Пауза</div>
+      <div class="text-xs text-slate-300">Заезд приостановлен</div>
+      <div class="flex flex-col gap-2.5 mt-1">
+        <button id="resume-btn" class="btn-primary rounded-2xl py-3 text-sm font-black uppercase text-white">
+          Продолжить
+        </button>
+        <button id="pause-restart-btn" class="btn-ghost rounded-2xl py-3 text-sm font-bold text-slate-200">
+          Начать заново
+        </button>
+        <button id="pause-garage-btn" class="btn-ghost rounded-2xl py-3 text-sm font-bold text-slate-300">
+          Назад в гараж
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ФИНАЛЬНЫЙ ЭКРАН -->
+  <div id="gameover-screen" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl p-6 w-full max-w-md flex flex-col gap-4">
+      <div class="text-center">
+        <div id="gameover-reason" class="text-xs font-extrabold uppercase tracking-wider text-rose-400">Столкновение</div>
+        <div class="text-2xl font-black mt-1">Заезд завершён</div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Очки</div>
+          <div id="final-score" class="text-lg font-black text-white mt-0.5">0</div>
+        </div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Рекорд</div>
+          <div id="final-best" class="text-lg font-black text-sky-300 mt-0.5">0</div>
+        </div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Макс. скор.</div>
+          <div id="final-top-speed" class="text-lg font-black text-emerald-300 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button id="gameover-back-btn" class="btn-ghost rounded-2xl py-3 text-sm font-bold text-slate-200">
+          Назад
+        </button>
+        <button id="gameover-retry-btn" class="btn-primary rounded-2xl py-3 text-sm font-black uppercase text-white">
+          Играть снова
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МИНИ-УВЕДОМЛЕНИЕ -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 glass-pill rounded-full px-4 py-2 text-xs font-bold text-white opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    /**
+     * Показывает короткое уведомление без alert()
+     */
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove('opacity-0');
+      box.classList.add('opacity-100');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => {
+        box.classList.remove('opacity-100');
+        box.classList.add('opacity-0');
+      }, 1700);
+    }
+
+    // Конфигурация автомобилей с индивидуальным звуком мотора, даунпайпами и титановым выхлопом Akrapovič
+    const CARS = [
+      {
+        id: 'm4',
+        name: 'M4 Competition',
+        engineLabel: '3.0L I6 Twin-Turbo',
+        exhaustLabel: 'Downpipes + Akrapovič Titanium',
+        topSpeedKmh: 298,
+        accel: 68,
+        handling: 1.06,
+        driftFactor: 1.05,
+        bodyType: 'coupe',
+        sound: {
+          baseFreq: 52,
+          maxMult: 5.4,
+          firingMult: 3.0, // 6 цилиндров = 3 вспышки за оборот
+          waveType: 'sawtooth',
+          harmonics: [1, 1.5, 3, 4.5],
+          gains: [0.06, 0.22, 0.24, 0.14],
+          filterCutoff: 2550,
+          downpipeBoost: 1.38,
+          titaniumRingHz: 2680,
+          turboWhistleHz: 4200,
+          popPitch: 175,
+          popSharpness: 2150,
+          popIntensity: 2.05,
+          popCount: 9,
+          popInterval: 0.062,
+          popDecay: 0.16,
+          flameDuration: 0.78,
+          popStyle: 'downpipe_crackle'
+        }
+      },
+      {
+        id: 'rs6',
+        name: 'RS6 Avant',
+        engineLabel: '4.0L V8 Biturbo',
+        exhaustLabel: 'Downpipes + Akrapovič Evolution Line',
+        topSpeedKmh: 305,
+        accel: 72,
+        handling: 0.98,
+        driftFactor: 1.0,
+        bodyType: 'wagon',
+        sound: {
+          baseFreq: 31,
+          maxMult: 4.5,
+          firingMult: 4.0, // 8 цилиндров = 4 вспышки за оборот, плотный низкий баритон V8
+          waveType: 'sawtooth',
+          harmonics: [1, 2, 3, 4],
+          gains: [0.24, 0.22, 0.11, 0.06],
+          filterCutoff: 1450,
+          downpipeBoost: 1.52,
+          titaniumRingHz: 1420,
+          turboWhistleHz: 3450,
+          popPitch: 86,
+          popSharpness: 980,
+          popIntensity: 2.25,
+          popCount: 8,
+          popInterval: 0.086,
+          popDecay: 0.25,
+          flameDuration: 0.92,
+          popStyle: 'v8_roar_pops'
+        }
+      },
+      {
+        id: 'gt3',
+        name: '911 GT3',
+        engineLabel: '4.0L Flat-6 Atmos',
+        exhaustLabel: 'Titanium Headers + Akrapovič Race',
+        topSpeedKmh: 318,
+        accel: 75,
+        handling: 1.14,
+        driftFactor: 0.96,
+        bodyType: 'coupe',
+        sound: {
+          baseFreq: 66,
+          maxMult: 6.2,
+          firingMult: 3.0, // Flat-6: звонкий спортивный тембр до высоких оборотов
+          waveType: 'triangle',
+          harmonics: [1, 2, 4, 6],
+          gains: [0.05, 0.24, 0.25, 0.16],
+          filterCutoff: 3600,
+          downpipeBoost: 1.28,
+          titaniumRingHz: 3250,
+          turboWhistleHz: 0,
+          popPitch: 225,
+          popSharpness: 2750,
+          popIntensity: 2.05,
+          popCount: 11,
+          popInterval: 0.052,
+          popDecay: 0.13,
+          flameDuration: 0.84,
+          popStyle: 'titanium_bark'
+        }
+      },
+      {
+        id: 'amg',
+        name: 'AMG GT 63',
+        engineLabel: '4.0L Handcrafted V8',
+        exhaustLabel: 'Downpipes + Akrapovič Sound Kit',
+        topSpeedKmh: 312,
+        accel: 74,
+        handling: 1.02,
+        driftFactor: 1.08,
+        bodyType: 'sedan',
+        sound: {
+          baseFreq: 35,
+          maxMult: 4.9,
+          firingMult: 4.0, // Жёсткий злой V8 с акцентом на 2-ю и 3-ю гармонику
+          waveType: 'sawtooth',
+          harmonics: [1, 1.5, 2, 3.5],
+          gains: [0.18, 0.24, 0.22, 0.12],
+          filterCutoff: 1920,
+          downpipeBoost: 1.46,
+          titaniumRingHz: 1860,
+          turboWhistleHz: 3800,
+          popPitch: 112,
+          popSharpness: 1360,
+          popIntensity: 2.2,
+          popCount: 8,
+          popInterval: 0.074,
+          popDecay: 0.21,
+          flameDuration: 0.86,
+          popStyle: 'v8_roar_pops'
+        }
+      },
+      {
+        id: 'm5cs',
+        name: 'M5 CS',
+        engineLabel: '4.4L V8 Twin-Turbo',
+        exhaustLabel: 'Catless Downpipes + Akrapovič Titanium',
+        topSpeedKmh: 322,
+        accel: 78,
+        handling: 1.05,
+        driftFactor: 1.1,
+        bodyType: 'sedan',
+        sound: {
+          baseFreq: 37,
+          maxMult: 5.3,
+          firingMult: 4.0, // Мощный V8 + резкий титановый выхлоп без катализаторов
+          waveType: 'sawtooth',
+          harmonics: [1, 2, 3, 5],
+          gains: [0.16, 0.24, 0.22, 0.15],
+          filterCutoff: 2420,
+          downpipeBoost: 1.55,
+          titaniumRingHz: 2340,
+          turboWhistleHz: 4350,
+          popPitch: 142,
+          popSharpness: 1780,
+          popIntensity: 2.25,
+          popCount: 10,
+          popInterval: 0.06,
+          popDecay: 0.17,
+          flameDuration: 0.9,
+          popStyle: 'downpipe_crackle'
+        }
+      },
+      {
+        id: 'huracan',
+        name: 'Huracán STO',
+        engineLabel: '5.2L V10 Naturally Aspirated',
+        exhaustLabel: 'Titanium Straight + Akrapovič Racing',
+        topSpeedKmh: 328,
+        accel: 82,
+        handling: 1.16,
+        driftFactor: 0.98,
+        bodyType: 'coupe',
+        sound: {
+          baseFreq: 74,
+          maxMult: 6.6,
+          firingMult: 5.0, // 10 цилиндров = 5 вспышек за оборот, высокий визжащий гоночный V10
+          waveType: 'sawtooth',
+          harmonics: [1, 2.5, 5, 7.5],
+          gains: [0.05, 0.22, 0.26, 0.18],
+          filterCutoff: 4100,
+          downpipeBoost: 1.4,
+          titaniumRingHz: 3550,
+          turboWhistleHz: 0,
+          popPitch: 255,
+          popSharpness: 3100,
+          popIntensity: 2.2,
+          popCount: 12,
+          popInterval: 0.048,
+          popDecay: 0.12,
+          flameDuration: 0.96,
+          popStyle: 'titanium_bark'
+        }
+      }
+    ];
+
+    const COLORS = [
+      { name: 'Ледяной синий', hex: '#38bdf8' },
+      { name: 'Огненный красный', hex: '#ef4444' },
+      { name: 'Графит', hex: '#64748b' },
+      { name: 'Белый перламутр', hex: '#f1f5f9' },
+      { name: 'Изумруд', hex: '#10b981' },
+      { name: 'Янтарь', hex: '#f59e0b' }
+    ];
+
+    const CAMERAS = ['far', 'close', 'hood', 'free'];
+    const CAMERA_LABELS = {
+      far: 'Дальняя',
+      close: 'Ближняя',
+      hood: 'Капот',
+      free: 'Без авто'
+    };
+
+    const MAPS = [
+      {
+        id: 'autobahn',
+        name: 'Автобан',
+        dayBg: '#7dd3fc',
+        dayFog: '#7dd3fc',
+        nightBg: '#090d16',
+        nightFog: '#090d16',
+        roadColor: '#1b202b',
+        shoulderColor: '#2b3546',
+        barrierColor: '#526077'
+      },
+      {
+        id: 'coastal',
+        name: 'Побережье',
+        dayBg: '#38bdf8',
+        dayFog: '#67e8f9',
+        nightBg: '#061322',
+        nightFog: '#061322',
+        roadColor: '#1a222d',
+        shoulderColor: '#334155',
+        barrierColor: '#64748b'
+      },
+      {
+        id: 'canyon',
+        name: 'Каньон',
+        dayBg: '#fdba74',
+        dayFog: '#fed7aa',
+        nightBg: '#160d0a',
+        nightFog: '#160d0a',
+        roadColor: '#241c1a',
+        shoulderColor: '#4a352a',
+        barrierColor: '#785a48'
+      }
+    ];
+
+    const STORAGE_KEY = 'no_hesi_akrapovic_best_v1';
+
+    const state = {
+      phase: 'garage', // 'garage' | 'racing' | 'paused' | 'gameover'
+      mode: 'endless', // 'endless' | 'timed'
+      mapIndex: 0,
+      timeOfDay: 'day', // 'day' | 'night'
+      selectedCarIndex: 0,
+      selectedColorIndex: 0,
+      cameraMode: 'far',
+      lightsOn: true,
+      soundEnabled: true,
+      bestScore: Number(localStorage.getItem(STORAGE_KEY) || 0),
+      score: 0,
+      combo: 1.0,
+      comboTimer: 0,
+      health: 100,
+      timeLeft: 180,
+      speedKmh: 60,
+      topSpeedReached: 0,
+      playerX: 0,
+      playerZ: 0,
+      lateralVel: 0,
+      driftAngle: 0,
+      isDrifting: false,
+      lastGear: 1,
+      popCooldown: 0,
+      flameTimer: 0,
+      prevThrottle: false,
+      lowSpeedBlipTimer: 0,
+      exhaustPulse: 0,
+      eventName: 'Свободный поток',
+      eventTimer: 12,
+      freeCamPos: new THREE.Vector3(0, 6, 14),
+      freeCamYaw: 0,
+      freeCamPitch: -0.18
+    };
+
+    const keys = {
+      gas: false,
+      brake: false,
+      left: false,
+      right: false,
+      drift: false,
+      manualPop: false
+    };
+
+    // --- ЗВУКОВОЙ ДВИЖОК МОТОРА, ДАУНПАЙПОВ И ТИТАНОВОГО ВЫХЛОПА AKRAPOVIČ ---
+    class AkrapovicAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.engineGain = null;
+        this.exhaustGain = null;
+        this.engineFilter = null;
+        this.exhaustFilter = null;
+        this.titaniumFilter = null;
+        this.titaniumGain = null;
+        this.turboOsc = null;
+        this.turboGain = null;
+        this.oscs = [];
+        this.oscGains = [];
+        this.noiseNode = null;
+        this.currentCarId = null;
+        this.popBusGain = null;
+        this.initialized = false;
+      }
+
+      init() {
+        if (this.initialized) {
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return;
+        }
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+
+        try {
+          const ctx = new AudioCtx();
+          this.ctx = ctx;
+
+          const masterGain = ctx.createGain();
+          masterGain.gain.value = state.soundEnabled ? 0.85 : 0.0;
+          masterGain.connect(ctx.destination);
+          this.masterGain = masterGain;
+
+          // Отдельная шина компрессии/усиления для отстрелов, чтобы они пробивали поток мотора и выхлопа
+          const popCompressor = ctx.createDynamicsCompressor();
+          popCompressor.threshold.value = -10;
+          popCompressor.knee.value = 12;
+          popCompressor.ratio.value = 4;
+          popCompressor.attack.value = 0.002;
+          popCompressor.release.value = 0.12;
+
+          const popBusGain = ctx.createGain();
+          popBusGain.gain.value = 2.15;
+
+          popCompressor.connect(popBusGain);
+          popBusGain.connect(masterGain);
+          this.popBusGain = popCompressor;
+
+          const engineFilter = ctx.createBiquadFilter();
+          engineFilter.type = 'lowpass';
+          engineFilter.frequency.value = 680;
+          engineFilter.Q.value = 1.6;
+
+          const engineGain = ctx.createGain();
+          engineGain.gain.value = 0.0;
+
+          engineFilter.connect(engineGain);
+          engineGain.connect(masterGain);
+
+          this.engineFilter = engineFilter;
+          this.engineGain = engineGain;
+
+          this.oscs = [];
+          this.oscGains = [];
+          for (let i = 0; i < 4; i++) {
+            const osc = ctx.createOscillator();
+            osc.type = i % 2 === 0 ? 'sawtooth' : 'triangle';
+            osc.frequency.value = 55;
+
+            const g = ctx.createGain();
+            g.gain.value = 0.03;
+
+            osc.connect(g);
+            g.connect(engineFilter);
+            osc.start();
+
+            this.oscs.push(osc);
+            this.oscGains.push(g);
+          }
+
+          const bufferSize = ctx.sampleRate * 2;
+          const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+
+          const noiseNode = ctx.createBufferSource();
+          noiseNode.buffer = noiseBuffer;
+          noiseNode.loop = true;
+
+          const exhaustFilter = ctx.createBiquadFilter();
+          exhaustFilter.type = 'bandpass';
+          exhaustFilter.frequency.value = 680;
+          exhaustFilter.Q.value = 1.05;
+
+          const exhaustGain = ctx.createGain();
+          exhaustGain.gain.value = 0.0;
+
+          noiseNode.connect(exhaustFilter);
+          exhaustFilter.connect(exhaustGain);
+          exhaustGain.connect(masterGain);
+
+          const titaniumFilter = ctx.createBiquadFilter();
+          titaniumFilter.type = 'bandpass';
+          titaniumFilter.frequency.value = 1150;
+          titaniumFilter.Q.value = 1.15;
+
+          const titaniumGain = ctx.createGain();
+          titaniumGain.gain.value = 0.0;
+
+          noiseNode.connect(titaniumFilter);
+          titaniumFilter.connect(titaniumGain);
+          titaniumGain.connect(masterGain);
+
+          this.titaniumFilter = titaniumFilter;
+          this.titaniumGain = titaniumGain;
+
+          const turboOsc = ctx.createOscillator();
+          turboOsc.type = 'sine';
+          turboOsc.frequency.value = 2400;
+
+          const turboGain = ctx.createGain();
+          turboGain.gain.value = 0.0;
+
+          turboOsc.connect(turboGain);
+          turboGain.connect(masterGain);
+          turboOsc.start();
+
+          this.turboOsc = turboOsc;
+          this.turboGain = turboGain;
+
+          noiseNode.start();
+
+          this.noiseNode = noiseNode;
+          this.exhaustFilter = exhaustFilter;
+          this.exhaustGain = exhaustGain;
+
+          this.initialized = true;
+        } catch (err) {
+          // Игнорируем ошибки аудиоконтекста при ограничениях браузера
+        }
+      }
+
+      setEnabled(enabled) {
+        state.soundEnabled = enabled;
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(enabled ? 0.85 : 0.0, this.ctx.currentTime, 0.03);
+        }
+      }
+
+      update(car, speedKmh, throttle, rpmRatio, isRacing) {
+        if (!this.initialized || !this.ctx || !state.soundEnabled) return;
+
+        const now = this.ctx.currentTime;
+        const snd = car.sound;
+
+        // При смене авто обновляем форму волны осцилляторов под характер мотора
+        if (this.currentCarId !== car.id) {
+          this.currentCarId = car.id;
+          const nextWave = snd.waveType || 'sawtooth';
+          for (let i = 0; i < this.oscs.length; i++) {
+            try {
+              this.oscs[i].type = nextWave;
+            } catch (_) {}
+          }
+        }
+
+        const speedNorm = Math.min(1, speedKmh / car.topSpeedKmh);
+        const pitchMult = 1 + rpmRatio * (snd.maxMult - 1);
+        const firingRate = snd.firingMult || 3.0;
+        const fundamental = snd.baseFreq * pitchMult * (0.55 + firingRate * 0.15);
+
+        for (let i = 0; i < this.oscs.length; i++) {
+          const harm = snd.harmonics[i] || 1;
+          this.oscs[i].frequency.setTargetAtTime(Math.max(24, fundamental * harm), now, 0.025);
+          const baseG = (snd.gains[i] || 0.08) * (isRacing ? 0.85 : 0.48);
+          const loadBoost = throttle ? 1.25 : 0.52;
+          this.oscGains[i].gain.setTargetAtTime(baseG * loadBoost, now, 0.035);
+        }
+
+        const cutoff = snd.filterCutoff * (0.28 + rpmRatio * 0.65 + (throttle ? 0.3 : 0));
+        this.engineFilter.frequency.setTargetAtTime(Math.min(4400, cutoff), now, 0.035);
+
+        const targetEngineVol = isRacing
+          ? (0.055 + speedNorm * 0.065 + (throttle ? 0.065 : 0.01))
+          : 0.035;
+        this.engineGain.gain.setTargetAtTime(targetEngineVol, now, 0.045);
+
+        const dpBoost = snd.downpipeBoost || 1.25;
+        const exhaustFreq = (320 + firingRate * 95) + rpmRatio * 1450 + (throttle ? 620 : 0);
+        this.exhaustFilter.frequency.setTargetAtTime(Math.min(4500, exhaustFreq), now, 0.035);
+
+        const targetExhaustVol = isRacing
+          ? (throttle ? Math.min(0.75, (0.24 + speedNorm * 0.28) * dpBoost) : (0.05 + speedNorm * 0.07))
+          : 0.03;
+        this.exhaustGain.gain.setTargetAtTime(targetExhaustVol, now, 0.04);
+
+        if (this.titaniumFilter && this.titaniumGain) {
+          const ringBase = snd.titaniumRingHz || 1100;
+          this.titaniumFilter.frequency.setTargetAtTime(ringBase * (0.78 + rpmRatio * 0.35), now, 0.045);
+          const targetTiVol = isRacing
+            ? (throttle ? 0.085 + speedNorm * 0.095 : 0.025)
+            : 0.015;
+          this.titaniumGain.gain.setTargetAtTime(targetTiVol, now, 0.045);
+        }
+
+        if (this.turboOsc && this.turboGain) {
+          const whistleBase = snd.turboWhistleHz || 0;
+          if (whistleBase > 0 && isRacing && throttle && speedNorm > 0.16) {
+            this.turboOsc.frequency.setTargetAtTime(whistleBase * (0.7 + rpmRatio * 0.5), now, 0.045);
+            this.turboGain.gain.setTargetAtTime(0.032 * speedNorm, now, 0.05);
+          } else {
+            this.turboGain.gain.setTargetAtTime(0.0, now, 0.05);
+          }
+        }
+      }
+
+      /**
+       * Генерирует реалистичные отстрелы Akrapovič без звона «посуды»:
+       * плотный удар сгорания в выпускном тракте + сухой хлопок/треск газов.
+       */
+      triggerPopBurst(car, countOverride = null) {
+        const snd = car.sound;
+        const baseFlame = snd.flameDuration || 0.88;
+        state.flameTimer = Math.max(state.flameTimer, countOverride ? baseFlame * 0.78 : baseFlame);
+
+        if (!this.initialized || !this.ctx || !state.soundEnabled) return;
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+
+        const targetOut = this.popBusGain || this.masterGain;
+        const popsCount = countOverride || Math.max(6, Math.min(9, snd.popCount || 7));
+        const stepInterval = Math.max(0.055, snd.popInterval || 0.068);
+        const baseDecay = Math.max(0.09, Math.min(0.18, snd.popDecay || 0.13));
+        const baseTime = this.ctx.currentTime + 0.006;
+
+        for (let i = 0; i < popsCount; i++) {
+          const jitter = (Math.random() - 0.5) * stepInterval * 0.25;
+          const t = Math.max(this.ctx.currentTime, baseTime + i * stepInterval + jitter);
+          const fadeOut = Math.max(0.62, 1 - i * (0.28 / Math.max(1, popsCount)));
+          const vol = Math.min(1.0, 0.94 * (snd.popIntensity || 2.0) * 0.5 * fadeOut);
+          const dur = Math.min(0.19, Math.max(0.075, baseDecay * (0.85 + Math.random() * 0.3)));
+
+          // 1. Плотный выхлопной удар сгорания (грудной импульс в трубе)
+          const thumpOsc = this.ctx.createOscillator();
+          thumpOsc.type = 'triangle';
+          const startPitch = Math.max(68, Math.min(165, (snd.popPitch || 115) * (0.95 + Math.random() * 0.25)));
+          const endPitch = Math.max(24, startPitch * 0.28);
+          thumpOsc.frequency.setValueAtTime(startPitch, t);
+          thumpOsc.frequency.exponentialRampToValueAtTime(endPitch, t + dur * 0.8);
+
+          const thumpGain = this.ctx.createGain();
+          thumpGain.gain.setValueAtTime(0.001, t);
+          thumpGain.gain.linearRampToValueAtTime(vol * 0.95, t + 0.0025);
+          thumpGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+          thumpOsc.connect(thumpGain);
+          thumpGain.connect(targetOut);
+
+          thumpOsc.start(t);
+          thumpOsc.stop(t + dur + 0.015);
+
+          // 2. Сухой хлопок газов с мягким верхним срезом (без звонкого «металлика»)
+          const popLen = Math.max(0.025, Math.floor(this.ctx.sampleRate * Math.min(0.095, dur * 0.6)));
+          const popBuf = this.ctx.createBuffer(1, popLen, this.ctx.sampleRate);
+          const pData = popBuf.getChannelData(0);
+          for (let n = 0; n < popLen; n++) {
+            const env = Math.pow(1 - n / popLen, 1.5);
+            pData[n] = (Math.random() * 2 - 1) * env;
+          }
+
+          const popSrc = this.ctx.createBufferSource();
+          popSrc.buffer = popBuf;
+
+          const popFilter = this.ctx.createBiquadFilter();
+          popFilter.type = 'lowpass';
+          const cutoff = snd.popStyle === 'v8_roar_pops'
+            ? 1150
+            : (snd.popStyle === 'titanium_bark' ? 1850 : 1520);
+          popFilter.frequency.setValueAtTime(cutoff * (0.85 + Math.random() * 0.3), t);
+          popFilter.Q.value = 0.9;
+
+          const popGain = this.ctx.createGain();
+          popGain.gain.setValueAtTime(0.001, t);
+          popGain.gain.linearRampToValueAtTime(vol * 0.88, t + 0.002);
+          popGain.gain.exponentialRampToValueAtTime(0.001, t + Math.min(0.095, dur * 0.6));
+
+          popSrc.connect(popFilter);
+          popFilter.connect(popGain);
+          popGain.connect(targetOut);
+
+          popSrc.start(t);
+        }
+      }
+    }
+
+    const audioEngine = new AkrapovicAudioEngine();
+
+    // --- THREE.JS СЦЕНА, ТРАССА И АВТОМОБИЛИ ---
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#090d16');
+    scene.fog = new THREE.FogExp2('#090d16', 0.0042);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 420);
+    camera.position.set(0, 5.5, 13);
+
+    const hemiLight = new THREE.HemisphereLight('#cbd5e1', '#1e293b', 0.95);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight('#f8fafc', 1.35);
+    dirLight.position.set(35, 55, 25);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 5;
+    dirLight.shadow.camera.far = 180;
+    const d = 42;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+    scene.add(dirLight.target);
+
+    // Чистая 4-полосная трасса
+    const ROAD_WIDTH = 16;
+    const LANE_CENTERS = [-5.4, -1.8, 1.8, 5.4];
+    const SEGMENT_LENGTH = 40;
+    const SEGMENT_COUNT = 12;
+    const roadGroup = new THREE.Group();
+    scene.add(roadGroup);
+
+    const roadMat = new THREE.MeshStandardMaterial({ color: '#171c26', roughness: 0.78, metalness: 0.08 });
+    const shoulderMat = new THREE.MeshStandardMaterial({ color: '#27303f', roughness: 0.85, metalness: 0.1 });
+    const lineMat = new THREE.MeshBasicMaterial({ color: '#cbd5e1' });
+    const edgeLineMat = new THREE.MeshBasicMaterial({ color: '#f59e0b' });
+    const barrierMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.55, metalness: 0.5 });
+    const bridgeMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.65, metalness: 0.35 });
+    const tunnelWallMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.82, metalness: 0.15 });
+    const tunnelLightMat = new THREE.MeshBasicMaterial({ color: '#fde68a' });
+
+    const roadSegments = [];
+    for (let i = 0; i < SEGMENT_COUNT; i++) {
+      const seg = new THREE.Group();
+
+      const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, SEGMENT_LENGTH), roadMat);
+      asphalt.rotation.x = -Math.PI / 2;
+      asphalt.receiveShadow = true;
+      seg.add(asphalt);
+
+      const leftShoulder = new THREE.Mesh(new THREE.PlaneGeometry(3, SEGMENT_LENGTH), shoulderMat);
+      leftShoulder.rotation.x = -Math.PI / 2;
+      leftShoulder.position.x = -ROAD_WIDTH / 2 - 1.5;
+      leftShoulder.position.y = -0.01;
+      seg.add(leftShoulder);
+
+      const rightShoulder = new THREE.Mesh(new THREE.PlaneGeometry(3, SEGMENT_LENGTH), shoulderMat);
+      rightShoulder.rotation.x = -Math.PI / 2;
+      rightShoulder.position.x = ROAD_WIDTH / 2 + 1.5;
+      rightShoulder.position.y = -0.01;
+      seg.add(rightShoulder);
+
+      const lEdge = new THREE.Mesh(new THREE.PlaneGeometry(0.18, SEGMENT_LENGTH), edgeLineMat);
+      lEdge.rotation.x = -Math.PI / 2;
+      lEdge.position.set(-ROAD_WIDTH / 2 + 0.35, 0.01, 0);
+      seg.add(lEdge);
+
+      const rEdge = new THREE.Mesh(new THREE.PlaneGeometry(0.18, SEGMENT_LENGTH), edgeLineMat);
+      rEdge.rotation.x = -Math.PI / 2;
+      rEdge.position.set(ROAD_WIDTH / 2 - 0.35, 0.01, 0);
+      seg.add(rEdge);
+
+      const dividerXs = [-3.6, 0, 3.6];
+      dividerXs.forEach((dx) => {
+        for (let k = -1; k <= 1; k += 2) {
+          const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 10), lineMat);
+          dash.rotation.x = -Math.PI / 2;
+          dash.position.set(dx, 0.01, k * 10);
+          seg.add(dash);
+        }
+      });
+
+      const lBar = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.85, SEGMENT_LENGTH), barrierMat);
+      lBar.position.set(-ROAD_WIDTH / 2 - 2.6, 0.42, 0);
+      seg.add(lBar);
+
+      const rBar = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.85, SEGMENT_LENGTH), barrierMat);
+      rBar.position.set(ROAD_WIDTH / 2 + 2.6, 0.42, 0);
+      seg.add(rBar);
+
+      // Мостовая секция (включается на определённых сегментах)
+      const bridgeGroup = new THREE.Group();
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH + 6.4, 0.45, SEGMENT_LENGTH), bridgeMat);
+      deck.position.set(0, -0.24, 0);
+      deck.receiveShadow = true;
+      bridgeGroup.add(deck);
+
+      const pillarGeo = new THREE.BoxGeometry(1.4, 7.5, 1.4);
+      [-6.5, 6.5].forEach((px) => {
+        const pillar = new THREE.Mesh(pillarGeo, bridgeMat);
+        pillar.position.set(px, -4.0, 0);
+        bridgeGroup.add(pillar);
+      });
+
+      const trussGeo = new THREE.BoxGeometry(0.35, 2.2, SEGMENT_LENGTH);
+      [-ROAD_WIDTH / 2 - 2.9, ROAD_WIDTH / 2 + 2.9].forEach((tx) => {
+        const rail = new THREE.Mesh(trussGeo, bridgeMat);
+        rail.position.set(tx, 1.05, 0);
+        bridgeGroup.add(rail);
+      });
+      bridgeGroup.visible = false;
+      seg.add(bridgeGroup);
+
+      // Туннельная секция (включается на других сегментах)
+      const tunnelGroup = new THREE.Group();
+      const ceiling = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH + 6.6, 0.7, SEGMENT_LENGTH), tunnelWallMat);
+      ceiling.position.set(0, 6.4, 0);
+      tunnelGroup.add(ceiling);
+
+      const wallGeo = new THREE.BoxGeometry(0.8, 6.6, SEGMENT_LENGTH);
+      [-ROAD_WIDTH / 2 - 2.9, ROAD_WIDTH / 2 + 2.9].forEach((wx) => {
+        const wall = new THREE.Mesh(wallGeo, tunnelWallMat);
+        wall.position.set(wx, 3.2, 0);
+        tunnelGroup.add(wall);
+      });
+
+      const lampStrip = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, SEGMENT_LENGTH * 0.75), tunnelLightMat);
+      lampStrip.position.set(0, 6.02, 0);
+      tunnelGroup.add(lampStrip);
+      tunnelGroup.visible = false;
+      seg.add(tunnelGroup);
+
+      seg.position.z = -i * SEGMENT_LENGTH;
+      roadGroup.add(seg);
+      roadSegments.push({ group: seg, bridgeGroup, tunnelGroup });
+    }
+
+    function applyEnvironmentTheme() {
+      const mapCfg = MAPS[state.mapIndex] || MAPS[0];
+      const isNight = state.timeOfDay === 'night';
+
+      const bgHex = isNight ? mapCfg.nightBg : mapCfg.dayBg;
+      const fogHex = isNight ? mapCfg.nightFog : mapCfg.dayFog;
+
+      scene.background = new THREE.Color(bgHex);
+      scene.fog = new THREE.FogExp2(fogHex, isNight ? 0.0045 : 0.0024);
+
+      roadMat.color.set(mapCfg.roadColor);
+      shoulderMat.color.set(mapCfg.shoulderColor);
+      barrierMat.color.set(mapCfg.barrierColor);
+
+      hemiLight.intensity = isNight ? 0.75 : 1.35;
+      dirLight.intensity = isNight ? 1.15 : 1.75;
+      dirLight.color.set(isNight ? '#cbd5e1' : '#fffbeb');
+
+      if (isNight && !state.lightsOn) {
+        state.lightsOn = true;
+        applyHeadlightState();
+      }
+    }
+
+    function configureSegmentStructure(segObj, index) {
+      const cycle = Math.abs(index) % 8;
+      segObj.bridgeGroup.visible = (cycle === 2 || cycle === 3);
+      segObj.tunnelGroup.visible = (cycle === 5 || cycle === 6);
+    }
+
+    for (let i = 0; i < roadSegments.length; i++) {
+      configureSegmentStructure(roadSegments[i], i);
+    }
+
+    /**
+     * Строит реалистичную 3D-модель автомобиля
+     */
+    function buildCarMesh(carSpec, hexColor, isPlayer = false) {
+      const root = new THREE.Group();
+
+      const paintMat = new THREE.MeshStandardMaterial({
+        color: hexColor,
+        roughness: 0.2,
+        metalness: 0.74
+      });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: '#090f1d',
+        roughness: 0.1,
+        metalness: 0.88
+      });
+      const darkMat = new THREE.MeshStandardMaterial({
+        color: '#111827',
+        roughness: 0.58,
+        metalness: 0.38
+      });
+      const carbonMat = new THREE.MeshStandardMaterial({
+        color: '#1e293b',
+        roughness: 0.35,
+        metalness: 0.65
+      });
+      const tireMat = new THREE.MeshStandardMaterial({
+        color: '#141416',
+        roughness: 0.86,
+        metalness: 0.08
+      });
+      const rimMat = new THREE.MeshStandardMaterial({
+        color: '#cbd5e1',
+        roughness: 0.22,
+        metalness: 0.88
+      });
+      const headLightMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+      const tailLightMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+
+      function addTaperedBodySection(widthFront, widthBack, height, length, posX, posY, posZ, mat, tiltX = 0) {
+        const geo = new THREE.BoxGeometry(1, height, length, 2, 1, 2);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          const t = (z + length * 0.5) / length;
+          const w = widthFront + (widthBack - widthFront) * t;
+          pos.setX(i, x * w);
+        }
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(posX, posY, posZ);
+        mesh.rotation.x = tiltX;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        root.add(mesh);
+        return mesh;
+      }
+
+      const isSuper = carSpec.id === 'huracan';
+      const isWagon = carSpec.bodyType === 'wagon';
+      const isCoupe = carSpec.bodyType === 'coupe';
+
+      addTaperedBodySection(1.82, 1.9, 0.26, 4.38, 0, 0.34, 0, paintMat);
+      addTaperedBodySection(1.74, 1.82, 0.12, 4.44, 0, 0.21, 0, carbonMat);
+
+      addTaperedBodySection(1.76, 1.86, 0.28, 0.72, 0, 0.44, -1.86, paintMat, 0.06);
+      const frontLip = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.06, 0.38), carbonMat);
+      frontLip.position.set(0, 0.2, -2.06);
+      frontLip.castShadow = true;
+      root.add(frontLip);
+
+      addTaperedBodySection(1.86, 1.92, 0.24, 1.75, 0, 0.56, -0.58, paintMat);
+      addTaperedBodySection(1.92, 1.84, 0.34, 1.25, 0, 0.58, 1.54, paintMat, isSuper ? -0.06 : 0.03);
+
+      const hoodLen = isSuper ? 1.52 : 1.32;
+      const hoodZ = isSuper ? -1.42 : -1.35;
+      const hoodY = isSuper ? 0.72 : 0.8;
+      const hoodTilt = isSuper ? 0.14 : 0.07;
+      addTaperedBodySection(1.56, 1.78, 0.11, hoodLen, 0, hoodY, hoodZ, paintMat, hoodTilt);
+
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.2, 0.1), darkMat);
+      grille.position.set(0, isSuper ? 0.42 : 0.5, -2.18);
+      grille.rotation.x = -0.15;
+      root.add(grille);
+
+      const cabinLen = isWagon ? 2.38 : (isSuper ? 1.66 : 1.84);
+      const cabinZ = isWagon ? -0.08 : (isSuper ? -0.18 : -0.04);
+      const cabinH = isSuper ? 0.36 : 0.43;
+      const cabinY = isSuper ? 0.91 : 0.96;
+
+      addTaperedBodySection(1.52, 1.48, cabinH, cabinLen, 0, cabinY, cabinZ, glassMat);
+
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.48, cabinH * 0.98, 0.1), glassMat);
+      windshield.position.set(0, cabinY, cabinZ - cabinLen * 0.5 - 0.16);
+      windshield.rotation.x = isSuper ? -0.66 : -0.52;
+      root.add(windshield);
+
+      const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.46, cabinH * 0.94, 0.1), glassMat);
+      rearGlass.position.set(0, cabinY - 0.01, cabinZ + cabinLen * 0.5 + (isWagon ? 0.14 : 0.22));
+      rearGlass.rotation.x = isWagon ? 0.24 : (isSuper ? 0.64 : 0.54);
+      root.add(rearGlass);
+
+      const roofW = isSuper ? 1.32 : 1.42;
+      const roofMesh = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.045, cabinLen * 0.86), paintMat);
+      roofMesh.position.set(0, cabinY + cabinH * 0.5 + 0.01, cabinZ);
+      roofMesh.castShadow = true;
+      root.add(roofMesh);
+
+      const archGeo = new THREE.BoxGeometry(0.14, 0.22, 0.86);
+      const archCoords = [
+        [-0.95, 0.52, -1.35],
+        [0.95, 0.52, -1.35],
+        [-0.96, 0.52, 1.35],
+        [0.96, 0.52, 1.35]
+      ];
+      archCoords.forEach(([ax, ay, az]) => {
+        const arch = new THREE.Mesh(archGeo, paintMat);
+        arch.position.set(ax, ay, az);
+        arch.castShadow = true;
+        root.add(arch);
+      });
+
+      const mirrorCapGeo = new THREE.BoxGeometry(0.24, 0.09, 0.14);
+      const mirrorStalkGeo = new THREE.BoxGeometry(0.12, 0.05, 0.08);
+
+      [-1, 1].forEach((side) => {
+        const cap = new THREE.Mesh(mirrorCapGeo, carbonMat);
+        cap.position.set(side * 1.02, 0.84, -0.54);
+        cap.castShadow = true;
+        const stalk = new THREE.Mesh(mirrorStalkGeo, darkMat);
+        stalk.position.set(side * 0.9, 0.81, -0.54);
+        root.add(cap, stalk);
+      });
+
+      if (isCoupe || isSuper || carSpec.id === 'm5cs') {
+        const wingHeight = isSuper ? 0.96 : 1.04;
+        const wingBlade = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.045, 0.26), carbonMat);
+        wingBlade.position.set(0, wingHeight, 1.98);
+        wingBlade.rotation.x = -0.16;
+        wingBlade.castShadow = true;
+
+        const endplateGeo = new THREE.BoxGeometry(0.03, 0.14, 0.28);
+        const lEnd = new THREE.Mesh(endplateGeo, carbonMat);
+        lEnd.position.set(-0.95, wingHeight + 0.02, 1.98);
+        const rEnd = new THREE.Mesh(endplateGeo, carbonMat);
+        rEnd.position.set(0.95, wingHeight + 0.02, 1.98);
+
+        const strutGeo = new THREE.BoxGeometry(0.05, 0.22, 0.11);
+        const lStrut = new THREE.Mesh(strutGeo, darkMat);
+        lStrut.position.set(-0.56, wingHeight - 0.11, 1.98);
+        const rStrut = new THREE.Mesh(strutGeo, darkMat);
+        rStrut.position.set(0.56, wingHeight - 0.11, 1.98);
+
+        root.add(wingBlade, lEnd, rEnd, lStrut, rStrut);
+      }
+
+      const diffuser = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.2, 0.28), carbonMat);
+      diffuser.position.set(0, 0.26, 2.1);
+      diffuser.rotation.x = 0.12;
+      root.add(diffuser);
+
+      const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 22);
+      wheelGeo.rotateZ(Math.PI / 2);
+      const rimGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.3, 14);
+      rimGeo.rotateZ(Math.PI / 2);
+      const spokeGeo = new THREE.BoxGeometry(0.31, 0.42, 0.055);
+
+      const wheelCoords = [
+        [-0.96, 0.36, -1.35],
+        [0.96, 0.36, -1.35],
+        [-0.96, 0.36, 1.35],
+        [0.96, 0.36, 1.35]
+      ];
+      wheelCoords.forEach(([wx, wy, wz]) => {
+        const wheelGroup = new THREE.Group();
+        wheelGroup.position.set(wx, wy, wz);
+
+        const w = new THREE.Mesh(wheelGeo, tireMat);
+        w.castShadow = true;
+        wheelGroup.add(w);
+
+        const r = new THREE.Mesh(rimGeo, rimMat);
+        wheelGroup.add(r);
+
+        for (let s = 0; s < 3; s++) {
+          const spoke = new THREE.Mesh(spokeGeo, darkMat);
+          spoke.rotation.x = (s * Math.PI) / 3;
+          wheelGroup.add(spoke);
+        }
+
+        root.add(wheelGroup);
+      });
+
+      const hGeo = new THREE.BoxGeometry(0.36, 0.11, 0.08);
+      const lh = new THREE.Mesh(hGeo, headLightMat);
+      lh.position.set(-0.66, isSuper ? 0.52 : 0.58, -2.14);
+      lh.rotation.y = 0.16;
+      const rh = new THREE.Mesh(hGeo, headLightMat);
+      rh.position.set(0.66, isSuper ? 0.52 : 0.58, -2.14);
+      rh.rotation.y = -0.16;
+      root.add(lh, rh);
+
+      const tGeo = new THREE.BoxGeometry(0.44, 0.12, 0.08);
+      const lt = new THREE.Mesh(tGeo, tailLightMat);
+      lt.position.set(-0.62, 0.64, 2.16);
+      const rt = new THREE.Mesh(tGeo, tailLightMat);
+      rt.position.set(0.62, 0.64, 2.16);
+      const lightBar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.06), tailLightMat);
+      lightBar.position.set(0, 0.64, 2.16);
+      root.add(lt, rt, lightBar);
+
+      const flameMeshes = [];
+      let headLightLeft = null;
+      let headLightRight = null;
+
+      if (isPlayer) {
+        const pipeMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.92, roughness: 0.18 });
+        const pipeGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.26, 12);
+        pipeGeo.rotateX(Math.PI / 2);
+
+        const flameMat = new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.92 });
+        const flameGeo = new THREE.ConeGeometry(0.11, 0.64, 10);
+        flameGeo.rotateX(Math.PI / 2);
+
+        [-0.52, 0.52].forEach((px) => {
+          const pipe = new THREE.Mesh(pipeGeo, pipeMat);
+          pipe.position.set(px, 0.32, 2.22);
+          root.add(pipe);
+
+          const flame = new THREE.Mesh(flameGeo, flameMat);
+          flame.position.set(px, 0.32, 2.58);
+          flame.visible = false;
+          root.add(flame);
+          flameMeshes.push(flame);
+        });
+
+        headLightLeft = new THREE.SpotLight('#fef9c3', 2.4, 42, Math.PI / 5, 0.45, 1.2);
+        headLightLeft.position.set(-0.66, 0.62, -2.1);
+        headLightLeft.target.position.set(-0.66, 0.1, -18);
+        root.add(headLightLeft, headLightLeft.target);
+
+        headLightRight = new THREE.SpotLight('#fef9c3', 2.4, 42, Math.PI / 5, 0.45, 1.2);
+        headLightRight.position.set(0.66, 0.62, -2.1);
+        headLightRight.target.position.set(0.66, 0.1, -18);
+        root.add(headLightRight, headLightRight.target);
+      }
+
+      return { root, flameMeshes, headLightLeft, headLightRight, headLightMat };
+    }
+
+    let playerVisual = null;
+    const playerContainer = new THREE.Group();
+    scene.add(playerContainer);
+
+    function rebuildPlayerCar() {
+      while (playerContainer.children.length > 0) {
+        playerContainer.remove(playerContainer.children[0]);
+      }
+      const carSpec = CARS[state.selectedCarIndex];
+      const colorSpec = COLORS[state.selectedColorIndex];
+      playerVisual = buildCarMesh(carSpec, colorSpec.hex, true);
+      playerContainer.add(playerVisual.root);
+      applyHeadlightState();
+    }
+
+    function applyHeadlightState() {
+      if (!playerVisual) return;
+      const intensity = state.lightsOn ? 2.4 : 0;
+      if (playerVisual.headLightLeft) playerVisual.headLightLeft.intensity = intensity;
+      if (playerVisual.headLightRight) playerVisual.headLightRight.intensity = intensity;
+      if (playerVisual.headLightMat) {
+        playerVisual.headLightMat.color.set(state.lightsOn ? '#fef08a' : '#475569');
+      }
+    }
+
+    // Поток машин (все едут вперёд по трассе в направлении -Z)
+    const TRAFFIC_COLORS = ['#e2e8f0', '#94a3b8', '#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#a855f7'];
+    const trafficCars = [];
+    const TRAFFIC_COUNT = 14;
+
+    function createTrafficCar(index) {
+      const typePool = [CARS[0], CARS[1], CARS[3]];
+      const spec = typePool[index % typePool.length];
+      const hex = TRAFFIC_COLORS[index % TRAFFIC_COLORS.length];
+      const built = buildCarMesh(spec, hex, false);
+      scene.add(built.root);
+
+      const obj = {
+        mesh: built.root,
+        lane: index % LANE_CENTERS.length,
+        speedKmh: 95 + (index % 5) * 14,
+        passedByPlayer: false,
+        nearMissAwarded: false
+      };
+      resetTrafficCar(obj, -45 - index * 28, obj.lane);
+      trafficCars.push(obj);
+    }
+
+    function resetTrafficCar(obj, zPos, laneIndex) {
+      obj.lane = laneIndex;
+      obj.mesh.position.x = LANE_CENTERS[laneIndex];
+      obj.mesh.position.y = 0;
+      obj.mesh.position.z = zPos;
+      obj.mesh.rotation.set(0, 0, 0);
+      obj.speedKmh = 92 + Math.random() * 58;
+      obj.passedByPlayer = false;
+      obj.nearMissAwarded = false;
+    }
+
+    for (let i = 0; i < TRAFFIC_COUNT; i++) {
+      createTrafficCar(i);
+    }
+
+    // --- UI И УПРАВЛЕНИЕ ---
+    function renderGarageUI() {
+      document.getElementById('garage-best-score').textContent = Math.floor(state.bestScore).toLocaleString('ru-RU');
+
+      const carSel = document.getElementById('car-selector');
+      carSel.innerHTML = '';
+      CARS.forEach((c, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `btn-ghost rounded-xl px-3.5 py-2 text-xs font-extrabold ${idx === state.selectedCarIndex ? 'active' : ''}`;
+        btn.textContent = c.name;
+        btn.addEventListener('click', () => {
+          audioEngine.init();
+          state.selectedCarIndex = idx;
+          rebuildPlayerCar();
+          renderGarageUI();
+          audioEngine.triggerPopBurst(CARS[idx], 5);
+        });
+        carSel.appendChild(btn);
+      });
+
+      const car = CARS[state.selectedCarIndex];
+      document.getElementById('spec-engine').textContent = car.engineLabel;
+      document.getElementById('spec-exhaust').textContent = car.exhaustLabel;
+      document.getElementById('spec-top').textContent = `${car.topSpeedKmh} км/ч`;
+
+      const colSel = document.getElementById('color-selector');
+      colSel.innerHTML = '';
+      COLORS.forEach((col, idx) => {
+        const dot = document.createElement('button');
+        dot.title = col.name;
+        dot.className = `w-6 h-6 rounded-full border-2 transition ${idx === state.selectedColorIndex ? 'border-white scale-110' : 'border-white/25 opacity-80 hover:opacity-100'}`;
+        dot.style.backgroundColor = col.hex;
+        dot.addEventListener('click', () => {
+          state.selectedColorIndex = idx;
+          rebuildPlayerCar();
+          renderGarageUI();
+        });
+        colSel.appendChild(dot);
+      });
+
+      document.querySelectorAll('.mode-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.mode === state.mode);
+      });
+
+      const mapSel = document.getElementById('map-selector');
+      if (mapSel) {
+        mapSel.innerHTML = '';
+        MAPS.forEach((m, idx) => {
+          const btn = document.createElement('button');
+          btn.className = `btn-ghost rounded-xl px-3 py-1.5 text-xs font-bold ${idx === state.mapIndex ? 'active' : ''}`;
+          btn.textContent = m.name;
+          btn.addEventListener('click', () => {
+            state.mapIndex = idx;
+            applyEnvironmentTheme();
+            renderGarageUI();
+          });
+          mapSel.appendChild(btn);
+        });
+      }
+
+      document.querySelectorAll('.time-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.time === state.timeOfDay);
+      });
+
+      syncSoundButtons();
+    }
+
+    function syncSoundButtons() {
+      const enabled = state.soundEnabled;
+      const gDot = document.getElementById('garage-sound-dot');
+      const gLbl = document.getElementById('garage-sound-label');
+      if (gDot) gDot.className = `w-2 h-2 rounded-full ${enabled ? 'bg-emerald-400' : 'bg-rose-400'}`;
+      if (gLbl) gLbl.textContent = enabled ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ';
+
+      const hBtn = document.getElementById('hud-sound-btn');
+      if (hBtn) hBtn.textContent = enabled ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ';
+    }
+
+    function setScreenPhase(phase) {
+      state.phase = phase;
+      document.getElementById('garage-screen').classList.toggle('hidden', phase !== 'garage');
+      document.getElementById('hud-screen').classList.toggle('hidden', phase !== 'racing');
+      document.getElementById('hud-screen').classList.toggle('flex', phase === 'racing');
+
+      const pauseEl = document.getElementById('pause-screen');
+      pauseEl.classList.toggle('hidden', phase !== 'paused');
+      pauseEl.classList.toggle('flex', phase === 'paused');
+
+      const overEl = document.getElementById('gameover-screen');
+      overEl.classList.toggle('hidden', phase !== 'gameover');
+      overEl.classList.toggle('flex', phase === 'gameover');
+    }
+
+    function showEventBanner(text) {
+      const banner = document.getElementById('event-banner');
+      if (!banner) return;
+      banner.textContent = text;
+      banner.classList.remove('opacity-0');
+      banner.classList.add('opacity-100');
+      clearTimeout(showEventBanner._t);
+      showEventBanner._t = setTimeout(() => {
+        banner.classList.remove('opacity-100');
+        banner.classList.add('opacity-0');
+      }, 1400);
+    }
+
+    function startRace() {
+      audioEngine.init();
+      state.score = 0;
+      state.combo = 1.0;
+      state.comboTimer = 0;
+      state.health = 100;
+      state.timeLeft = 180;
+      state.speedKmh = 60;
+      state.topSpeedReached = 60;
+      state.playerX = 0;
+      state.playerZ = 0;
+      state.lateralVel = 0;
+      state.driftAngle = 0;
+      state.isDrifting = false;
+      state.lastGear = 1;
+      state.popCooldown = 0;
+      state.flameTimer = 0;
+      state.prevThrottle = false;
+      state.lowSpeedBlipTimer = 0;
+      state.exhaustPulse = 0;
+      state.eventName = 'Свободный поток';
+      state.eventTimer = 12;
+
+      playerContainer.position.set(0, 0, 0);
+      playerContainer.rotation.set(0, 0, 0);
+
+      applyEnvironmentTheme();
+      for (let i = 0; i < roadSegments.length; i++) {
+        roadSegments[i].group.position.z = -i * SEGMENT_LENGTH;
+        configureSegmentStructure(roadSegments[i], i);
+      }
+
+      trafficCars.forEach((obj, idx) => {
+        resetTrafficCar(obj, -50 - idx * 30, idx % LANE_CENTERS.length);
+      });
+
+      const timerBox = document.getElementById('timer-box');
+      timerBox.classList.toggle('hidden', state.mode !== 'timed');
+      timerBox.classList.toggle('flex', state.mode === 'timed');
+
+      setScreenPhase('racing');
+      showEventBanner('СТАРТ ЗАЕЗДА');
+    }
+
+    function returnToGarage() {
+      setScreenPhase('garage');
+      renderGarageUI();
+      playerContainer.position.set(0, 0, 0);
+      playerContainer.rotation.set(0, 0, 0);
+      state.speedKmh = 0;
+    }
+
+    function finishRace(reasonText) {
+      if (state.score > state.bestScore) {
+        state.bestScore = Math.floor(state.score);
+        localStorage.setItem(STORAGE_KEY, String(state.bestScore));
+      }
+      document.getElementById('gameover-reason').textContent = reasonText || 'Заезд окончен';
+      document.getElementById('final-score').textContent = Math.floor(state.score).toLocaleString('ru-RU');
+      document.getElementById('final-best').textContent = Math.floor(state.bestScore).toLocaleString('ru-RU');
+      document.getElementById('final-top-speed').textContent = `${Math.round(state.topSpeedReached)} км/ч`;
+      setScreenPhase('gameover');
+    }
+
+    function updatePhysicsAndTraffic(dt) {
+      const car = CARS[state.selectedCarIndex];
+      const throttle = keys.gas;
+      const braking = keys.brake;
+      const steerInput = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+
+      if (throttle) {
+        const accelFactor = car.accel * (1 - (state.speedKmh / (car.topSpeedKmh * 1.18)) * 0.65);
+        state.speedKmh = Math.min(car.topSpeedKmh, state.speedKmh + accelFactor * dt);
+      } else if (braking) {
+        state.speedKmh = Math.max(0, state.speedKmh - 125 * dt);
+      } else {
+        state.speedKmh = Math.max(0, state.speedKmh - 24 * dt);
+      }
+
+      if (state.speedKmh > state.topSpeedReached) {
+        state.topSpeedReached = state.speedKmh;
+      }
+
+      const gear = Math.min(6, Math.max(1, Math.floor((state.speedKmh / car.topSpeedKmh) * 6) + 1));
+      if (gear !== state.lastGear) {
+        state.lastGear = gear;
+      }
+
+      if (keys.manualPop && state.popCooldown <= 0) {
+        audioEngine.triggerPopBurst(car);
+        state.exhaustPulse = 1.0;
+        state.popCooldown = 0.42;
+      }
+      state.popCooldown = Math.max(0, state.popCooldown - dt);
+
+      if (throttle && state.speedKmh >= 10 && state.speedKmh <= 95) {
+        state.lowSpeedBlipTimer -= dt;
+        if (state.lowSpeedBlipTimer <= 0 && state.popCooldown <= 0) {
+          audioEngine.triggerPopBurst(car, 4);
+          state.exhaustPulse = 0.9;
+          state.popCooldown = 0.65;
+          state.lowSpeedBlipTimer = 0.95 + Math.random() * 0.75;
+        }
+      } else {
+        state.lowSpeedBlipTimer = Math.max(0, state.lowSpeedBlipTimer - dt * 0.5);
+      }
+
+      if (!throttle && state.prevThrottle && state.speedKmh > 40 && state.popCooldown <= 0) {
+        audioEngine.triggerPopBurst(car);
+        state.exhaustPulse = 1.0;
+        state.popCooldown = 0.55;
+      }
+      state.prevThrottle = throttle;
+
+      if (throttle) {
+        state.exhaustPulse = Math.max(state.exhaustPulse, 0.55);
+      }
+      state.exhaustPulse = Math.max(0, state.exhaustPulse - dt * 2.4);
+
+      const speedRatio = Math.min(1, state.speedKmh / 140);
+      state.isDrifting = keys.drift && state.speedKmh > 55 && Math.abs(steerInput) > 0;
+
+      const targetLatVel = steerInput * (state.isDrifting ? 13.5 : 9.8) * car.handling * (0.35 + 0.65 * speedRatio);
+      state.lateralVel += (targetLatVel - state.lateralVel) * Math.min(1, dt * (state.isDrifting ? 7.5 : 11.0));
+      state.playerX += state.lateralVel * dt;
+
+      const maxRoadX = ROAD_WIDTH / 2 - 1.15;
+      if (Math.abs(state.playerX) > maxRoadX) {
+        state.playerX = Math.sign(state.playerX) * maxRoadX;
+        state.lateralVel *= -0.25;
+        state.speedKmh = Math.max(0, state.speedKmh - 14);
+        state.combo = 1.0;
+      }
+
+      const targetYaw = -steerInput * (state.isDrifting ? 0.34 : 0.14) * speedRatio;
+      state.driftAngle += (targetYaw - state.driftAngle) * Math.min(1, dt * 10);
+
+      const forwardSpeedMps = (state.speedKmh * 1000) / 3600;
+      const dz = forwardSpeedMps * dt;
+      state.playerZ -= dz;
+
+      playerContainer.position.set(state.playerX, 0, state.playerZ);
+      playerContainer.rotation.y = state.driftAngle;
+      playerContainer.rotation.z = -state.lateralVel * 0.012;
+
+      state.flameTimer = Math.max(0, state.flameTimer - dt);
+      if (playerVisual && playerVisual.flameMeshes) {
+        const showFlame = state.flameTimer > 0 || keys.manualPop;
+        playerVisual.flameMeshes.forEach((fl) => {
+          fl.visible = showFlame;
+          if (showFlame) {
+            const s = 0.75 + Math.random() * 0.65;
+            fl.scale.set(s, s, 0.8 + Math.random() * 0.9);
+          }
+        });
+      }
+
+      for (let i = 0; i < roadSegments.length; i++) {
+        const segObj = roadSegments[i];
+        const seg = segObj.group;
+        if (seg.position.z - state.playerZ > SEGMENT_LENGTH * 1.5) {
+          seg.position.z -= SEGMENT_LENGTH * SEGMENT_COUNT;
+          const nextIdx = Math.round(-seg.position.z / SEGMENT_LENGTH);
+          configureSegmentStructure(segObj, nextIdx);
+        }
+      }
+
+      for (let i = 0; i < trafficCars.length; i++) {
+        const tCar = trafficCars[i];
+        const tMps = (tCar.speedKmh * 1000) / 3600;
+        tCar.mesh.position.z -= tMps * dt;
+
+        if (tCar.mesh.position.z - state.playerZ > 28) {
+          const nextLane = Math.floor(Math.random() * LANE_CENTERS.length);
+          resetTrafficCar(tCar, state.playerZ - 170 - Math.random() * 80, nextLane);
+        }
+
+        const dx = Math.abs(state.playerX - tCar.mesh.position.x);
+        const dzCar = Math.abs(state.playerZ - tCar.mesh.position.z);
+
+        if (dx < 1.55 && dzCar < 3.55) {
+          state.speedKmh = Math.max(25, state.speedKmh * 0.55);
+          state.combo = 1.0;
+          state.score = Math.max(0, state.score - 200);
+          state.health = Math.max(0, state.health - 20);
+          resetTrafficCar(tCar, state.playerZ - 145, Math.floor(Math.random() * LANE_CENTERS.length));
+          if (state.health <= 0) {
+            finishRace('Машина разбита (0% жизни)');
+            return;
+          }
+          showEventBanner('КАСАНИЕ В ПОТОКЕ -20% ЖИЗНИ');
+          continue;
+        }
+
+        if (!tCar.nearMissAwarded && dzCar < 3.8 && dx >= 1.55 && dx < 2.75 && state.speedKmh > tCar.speedKmh + 15) {
+          tCar.nearMissAwarded = true;
+          const pts = Math.round(250 * state.combo);
+          state.score += pts;
+          state.combo = Math.min(5.0, +(state.combo + 0.25).toFixed(2));
+          state.comboTimer = 4.0;
+          showEventBanner(`БЛИЗКИЙ ОБГОН +${pts}`);
+        }
+      }
+
+      state.score += (state.speedKmh * 0.35 + (state.isDrifting ? 45 : 0)) * state.combo * dt;
+
+      if (state.comboTimer > 0) {
+        state.comboTimer -= dt;
+        if (state.comboTimer <= 0) {
+          state.combo = 1.0;
+        }
+      }
+
+      if (state.mode === 'timed') {
+        state.timeLeft = Math.max(0, state.timeLeft - dt);
+        if (state.timeLeft <= 0) {
+          finishRace('Время вышло');
+          return;
+        }
+      }
+
+      const rpmRatio = Math.min(1, ((state.speedKmh / car.topSpeedKmh) * 6) % 1 * 0.65 + (state.speedKmh / car.topSpeedKmh) * 0.35);
+      audioEngine.update(car, state.speedKmh, throttle, rpmRatio, true);
+
+      document.getElementById('score-text').textContent = Math.floor(state.score).toLocaleString('ru-RU');
+      document.getElementById('speed-value').textContent = Math.round(state.speedKmh);
+      document.getElementById('gear-badge').textContent = `G${state.lastGear}`;
+      document.getElementById('combo-text').textContent = `x${state.combo.toFixed(1)}`;
+
+      const hpRounded = Math.round(state.health);
+      const hpText = document.getElementById('health-text');
+      const hpBar = document.getElementById('health-bar');
+      if (hpText && hpBar) {
+        hpText.textContent = `${hpRounded}%`;
+        hpBar.style.width = `${hpRounded}%`;
+        if (hpRounded > 55) {
+          hpText.className = 'text-emerald-400 tabular-nums';
+          hpBar.className = 'h-full bg-emerald-400 transition-all duration-200';
+        } else if (hpRounded > 25) {
+          hpText.className = 'text-amber-300 tabular-nums';
+          hpBar.className = 'h-full bg-amber-400 transition-all duration-200';
+        } else {
+          hpText.className = 'text-rose-400 tabular-nums';
+          hpBar.className = 'h-full bg-rose-500 transition-all duration-200';
+        }
+      }
+      if (state.mode === 'timed') {
+        document.getElementById('timer-text').textContent = String(Math.ceil(state.timeLeft));
+      }
+
+      const exBadge = document.getElementById('exhaust-status');
+      if (state.flameTimer > 0 || keys.manualPop) {
+        exBadge.textContent = '🔥 ОТСТРЕЛЫ AKRAPOVIČ';
+        exBadge.className = 'text-[10px] font-extrabold tracking-wide text-orange-300 mt-1';
+      } else if (keys.gas) {
+        exBadge.textContent = '💨 ВЫХЛОП ПОД ГАЗОМ';
+        exBadge.className = 'text-[10px] font-bold tracking-wide text-sky-300 mt-1';
+      } else {
+        exBadge.textContent = 'ВЫХЛОП: СБРОС / IDLE';
+        exBadge.className = 'text-[10px] font-bold tracking-wide text-slate-300/80 mt-1';
+      }
+    }
+
+    function updateCamera(dt) {
+      if (state.phase === 'garage') {
+        const t = performance.now() * 0.00045;
+        camera.position.set(Math.sin(t) * 6.8, 2.4, Math.cos(t) * 6.8);
+        camera.lookAt(0, 0.7, 0);
+        return;
+      }
+
+      if (state.cameraMode === 'free') {
+        const moveSpeed = 24 * dt;
+        const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(state.freeCamPitch, state.freeCamYaw, 0, 'YXZ'));
+        const right = new THREE.Vector3(1, 0, 0).applyEuler(new THREE.Euler(0, state.freeCamYaw, 0, 'YXZ'));
+
+        if (keys.gas) state.freeCamPos.addScaledVector(forward, moveSpeed);
+        if (keys.brake) state.freeCamPos.addScaledVector(forward, -moveSpeed);
+        if (keys.right) state.freeCamPos.addScaledVector(right, moveSpeed);
+        if (keys.left) state.freeCamPos.addScaledVector(right, -moveSpeed);
+
+        const lookTarget = state.freeCamPos.clone().add(forward);
+        camera.position.copy(state.freeCamPos);
+        camera.lookAt(lookTarget);
+        return;
+      }
+
+      const px = state.playerX;
+      const pz = state.playerZ;
+
+      if (state.cameraMode === 'hood') {
+        camera.position.set(px + state.driftAngle * 1.4, 1.32, pz - 0.65);
+        camera.lookAt(px + state.driftAngle * 6, 1.05, pz - 18);
+      } else if (state.cameraMode === 'close') {
+        const targetX = px * 0.85 + state.driftAngle * 3.5;
+        const targetY = 2.55;
+        const targetZ = pz + 6.4;
+        camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), Math.min(1, dt * 10));
+        camera.lookAt(px * 0.9, 0.9, pz - 12);
+      } else {
+        const targetX = px * 0.75 + state.driftAngle * 4.5;
+        const targetY = 4.6;
+        const targetZ = pz + 10.5;
+        camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), Math.min(1, dt * 8.5));
+        camera.lookAt(px * 0.85, 1.0, pz - 15);
+      }
+
+      dirLight.position.set(px + 28, 48, pz + 20);
+      dirLight.target.position.set(px, 0, pz - 15);
+      dirLight.target.updateMatrixWorld();
+    }
+
+    // --- СОБЫТИЯ КЛАВИАТУРЫ, МЫШИ И КНОПОК ---
+    function cycleCamera() {
+      const idx = CAMERAS.indexOf(state.cameraMode);
+      state.cameraMode = CAMERAS[(idx + 1) % CAMERAS.length];
+      document.getElementById('hud-camera-label').textContent = CAMERA_LABELS[state.cameraMode];
+      if (state.cameraMode === 'free') {
+        state.freeCamPos.set(state.playerX, 4.5, state.playerZ + 8);
+        state.freeCamYaw = 0;
+        state.freeCamPitch = -0.15;
+      }
+      showToast(`Камера: ${CAMERA_LABELS[state.cameraMode]}`);
+    }
+
+    function toggleLights() {
+      state.lightsOn = !state.lightsOn;
+      applyHeadlightState();
+      showToast(state.lightsOn ? 'Фары включены' : 'Фары выключены');
+    }
+
+    function toggleSound() {
+      audioEngine.init();
+      audioEngine.setEnabled(!state.soundEnabled);
+      syncSoundButtons();
+      showToast(state.soundEnabled ? 'Звук включён' : 'Звук выключен');
+    }
+
+    function togglePause() {
+      if (state.phase === 'racing') {
+        setScreenPhase('paused');
+      } else if (state.phase === 'paused') {
+        setScreenPhase('racing');
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      audioEngine.init();
+      const code = e.code;
+      if (code === 'KeyW' || code === 'ArrowUp') keys.gas = true;
+      if (code === 'KeyS' || code === 'ArrowDown') keys.brake = true;
+      if (code === 'KeyA' || code === 'ArrowLeft') keys.left = true;
+      if (code === 'KeyD' || code === 'ArrowRight') keys.right = true;
+      if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') keys.drift = true;
+      if (code === 'KeyB' || code === 'KeyF') keys.manualPop = true;
+
+      if (!e.repeat) {
+        if (code === 'KeyC') cycleCamera();
+        if (code === 'KeyL') toggleLights();
+        if (code === 'KeyP' || code === 'Escape') togglePause();
+        if (code === 'KeyM') toggleSound();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const code = e.code;
+      if (code === 'KeyW' || code === 'ArrowUp') keys.gas = false;
+      if (code === 'KeyS' || code === 'ArrowDown') keys.brake = false;
+      if (code === 'KeyA' || code === 'ArrowLeft') keys.left = false;
+      if (code === 'KeyD' || code === 'ArrowRight') keys.right = false;
+      if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') keys.drift = false;
+      if (code === 'KeyB' || code === 'KeyF') keys.manualPop = false;
+    });
+
+    let isDraggingCam = false;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+    canvas.addEventListener('mousedown', (e) => {
+      if (state.phase === 'racing' && state.cameraMode === 'free') {
+        isDraggingCam = true;
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      isDraggingCam = false;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDraggingCam) return;
+      const dx = e.clientX - lastMouseX;
+      const dy = e.clientY - lastMouseY;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      state.freeCamYaw -= dx * 0.005;
+      state.freeCamPitch = Math.max(-1.2, Math.min(1.2, state.freeCamPitch - dy * 0.005));
+    });
+
+    function bindHoldButton(id, keyName, activeClass = 'pressed') {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const onPress = (ev) => {
+        ev.preventDefault();
+        audioEngine.init();
+        keys[keyName] = true;
+        el.classList.add(activeClass);
+      };
+      const onRelease = (ev) => {
+        ev.preventDefault();
+        keys[keyName] = false;
+        el.classList.remove(activeClass);
+      };
+      el.addEventListener('mousedown', onPress);
+      el.addEventListener('touchstart', onPress, { passive: false });
+      ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach((evt) => {
+        el.addEventListener(evt, onRelease);
+      });
+    }
+
+    bindHoldButton('btn-left', 'left', 'pressed');
+    bindHoldButton('btn-right', 'right', 'pressed');
+    bindHoldButton('btn-gas', 'gas', 'pressed');
+    bindHoldButton('btn-brake', 'brake', 'pressed');
+    bindHoldButton('btn-pop', 'manualPop', 'pop-pressed');
+    bindHoldButton('btn-drift', 'drift', 'drift-pressed');
+
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.mode = btn.dataset.mode;
+        renderGarageUI();
+      });
+    });
+
+    document.querySelectorAll('.time-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.timeOfDay = btn.dataset.time;
+        applyEnvironmentTheme();
+        renderGarageUI();
+      });
+    });
+
+    document.getElementById('start-race-btn').addEventListener('click', startRace);
+    document.getElementById('garage-sound-toggle').addEventListener('click', toggleSound);
+    document.getElementById('hud-sound-btn').addEventListener('click', toggleSound);
+    document.getElementById('hud-camera-btn').addEventListener('click', cycleCamera);
+    document.getElementById('hud-lights-btn').addEventListener('click', toggleLights);
+    document.getElementById('hud-pause-btn').addEventListener('click', togglePause);
+
+    document.getElementById('resume-btn').addEventListener('click', () => setScreenPhase('racing'));
+    document.getElementById('pause-restart-btn').addEventListener('click', startRace);
+    document.getElementById('pause-garage-btn').addEventListener('click', returnToGarage);
+
+    document.getElementById('gameover-back-btn').addEventListener('click', returnToGarage);
+    document.getElementById('gameover-retry-btn').addEventListener('click', startRace);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // --- ГЛАВНЫЙ ЦИКЛ ---
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+
+      if (state.phase === 'racing') {
+        updatePhysicsAndTraffic(dt);
+      } else if (state.phase === 'garage') {
+        const car = CARS[state.selectedCarIndex];
+        audioEngine.update(car, 0, false, 0.08, false);
+        for (let i = 0; i < roadSegments.length; i++) {
+          const seg = roadSegments[i].group;
+          seg.position.z += 12 * dt;
+          if (seg.position.z > SEGMENT_LENGTH * 1.5) {
+            seg.position.z -= SEGMENT_LENGTH * SEGMENT_COUNT;
+          }
+        }
+      }
+
+      updateCamera(dt);
+      renderer.render(scene, camera);
+    }
+
+    applyEnvironmentTheme();
+    rebuildPlayerCar();
+    renderGarageUI();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
